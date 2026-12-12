@@ -1,0 +1,345 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated EarnFlow user profile linked to Telegram Mini App identity.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "telegramUserId": { "type": "string", "maxLength": 64 },
+        "firstName": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 8 },
+        "language": { "type": "string", "maxLength": 16 },
+        "referralCode": { "type": "string", "maxLength": 32 },
+        "referredByCode": { "type": "string", "maxLength": 32 },
+        "referredByUid": { "type": "string", "maxLength": 128 },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended", "flagged"] },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "telegram_verified", "kyc_verified"] },
+        "legalAccepted": { "type": "boolean" },
+        "deviceFingerprint": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "firstName", "country", "referralCode", "accountStatus", "verificationStatus", "legalAccepted", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User preferences for display currency and Telegram notifications.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayCurrency": { "type": "string", "maxLength": 8 },
+        "language": { "type": "string", "maxLength": 16 },
+        "earningsAlerts": { "type": "boolean" },
+        "withdrawalAlerts": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayCurrency", "language", "earningsAlerts", "withdrawalAlerts", "updatedAt"]
+    },
+    "AdNetwork": {
+      "title": "AdNetwork",
+      "description": "Public configuration metadata for an advertising provider adapter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 80 },
+        "providerKey": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "sandbox", "disabled", "pending_verification"] },
+        "supportsPostback": { "type": "boolean" },
+        "supportsIncentivizedCash": { "type": "boolean" },
+        "dailyUserCap": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "providerKey", "status", "supportsPostback", "supportsIncentivizedCash", "dailyUserCap", "updatedAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Rewarded ad, CPA offer, or advertiser-sponsored task.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "networkId": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "enum": ["rewarded_ad", "cpa_offer", "sponsored_task"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "requiredAction": { "type": "string", "maxLength": 300 },
+        "terms": { "type": "string", "maxLength": 1000 },
+        "eligibleCountries": { "type": "array" },
+        "payoutUsdCents": { "type": "number" },
+        "userRewardUsdCents": { "type": "number" },
+        "estimatedMinutes": { "type": "number" },
+        "budgetUsdCents": { "type": "number" },
+        "spentUsdCents": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "pending_review", "rejected", "completed"] },
+        "advertiserUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "networkId", "category", "title", "description", "requiredAction", "eligibleCountries", "payoutUsdCents", "userRewardUsdCents", "status", "createdAt", "updatedAt"]
+    },
+    "AdEvent": {
+      "title": "AdEvent",
+      "description": "Server-verified rewarded ad interaction event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "networkId": { "type": "string", "maxLength": 64 },
+        "placementId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["initiated", "verified", "rejected", "duplicate"] },
+        "rewardUsdCents": { "type": "number" },
+        "serverSignature": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "campaignId", "networkId", "status", "rewardUsdCents", "serverSignature", "createdAt"]
+    },
+    "Conversion": {
+      "title": "Conversion",
+      "description": "CPA offer or sponsored task conversion lifecycle record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "networkId": { "type": "string", "maxLength": 64 },
+        "clickReference": { "type": "string", "maxLength": 128 },
+        "grossUsdCents": { "type": "number" },
+        "userRewardUsdCents": { "type": "number" },
+        "platformFeeUsdCents": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "reversed"] },
+        "serverSignature": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "campaignId", "networkId", "clickReference", "grossUsdCents", "userRewardUsdCents", "platformFeeUsdCents", "status", "serverSignature", "createdAt", "updatedAt"]
+    },
+    "WalletAccount": {
+      "title": "WalletAccount",
+      "description": "User financial summary across pending, available, and paid USD cents.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "pendingUsdCents": { "type": "number" },
+        "availableUsdCents": { "type": "number" },
+        "paidUsdCents": { "type": "number" },
+        "lifetimeUsdCents": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pendingUsdCents", "availableUsdCents", "paidUsdCents", "lifetimeUsdCents", "currency", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable append-only financial ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reference": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "txType": { "type": "string", "enum": ["reward_pending", "reward_approved", "reward_rejected", "reward_reversed", "referral_commission", "withdrawal_reserved", "withdrawal_released", "withdrawal_paid"] },
+        "amountUsdCents": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "status": { "type": "string", "enum": ["pending", "completed", "reversed", "failed"] },
+        "source": { "type": "string", "maxLength": 160 },
+        "serverSignature": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reference", "idempotencyKey", "userId", "txType", "amountUsdCents", "currency", "status", "source", "serverSignature", "createdAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Referral attribution record with 90-day commission window.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "referrerUid": { "type": "string", "maxLength": 128 },
+        "referredUid": { "type": "string", "maxLength": 128 },
+        "referredUsername": { "type": "string", "maxLength": 100 },
+        "referralCode": { "type": "string", "maxLength": 32 },
+        "qualified": { "type": "boolean" },
+        "commissionRatePct": { "type": "number" },
+        "totalEarnedUsdCents": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referrerUid", "referredUid", "referralCode", "qualified", "commissionRatePct", "totalEarnedUsdCents", "expiresAt", "createdAt"]
+    },
+    "ReferralReward": {
+      "title": "ReferralReward",
+      "description": "Individual referral commission credit linked to a verified conversion.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "referralId": { "type": "string", "maxLength": 128 },
+        "referrerUid": { "type": "string", "maxLength": 128 },
+        "referredUid": { "type": "string", "maxLength": 128 },
+        "conversionId": { "type": "string", "maxLength": 128 },
+        "amountUsdCents": { "type": "number" },
+        "status": { "type": "string", "enum": ["credited", "reversed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referralId", "referrerUid", "referredUid", "conversionId", "amountUsdCents", "status", "createdAt"]
+    },
+    "WithdrawalMethod": {
+      "title": "WithdrawalMethod",
+      "description": "Approved regional or global payout method configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 80 },
+        "providerKey": { "type": "string", "maxLength": 64 },
+        "countries": { "type": "array" },
+        "minUsdCents": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "approvalNote": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "name", "providerKey", "countries", "minUsdCents", "enabled"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "User cash withdrawal request with full lifecycle status tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "methodId": { "type": "string", "maxLength": 64 },
+        "methodName": { "type": "string", "maxLength": 80 },
+        "amountUsdCents": { "type": "number" },
+        "payoutDetails": { "type": "string", "maxLength": 300 },
+        "country": { "type": "string", "maxLength": 8 },
+        "status": { "type": "string", "enum": ["pending", "under_review", "approved", "processing", "paid", "failed", "cancelled"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "methodId", "methodName", "amountUsdCents", "payoutDetails", "country", "status", "createdAt", "updatedAt"]
+    },
+    "PayoutRecord": {
+      "title": "PayoutRecord",
+      "description": "Provider-confirmed settlement record for an approved withdrawal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "withdrawalId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "providerKey": { "type": "string", "maxLength": 64 },
+        "providerReference": { "type": "string", "maxLength": 128 },
+        "amountUsdCents": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "withdrawalId", "userId", "providerKey", "providerReference", "amountUsdCents", "status", "createdAt"]
+    },
+    "FraudFlag": {
+      "title": "FraudFlag",
+      "description": "Automated or admin-raised anti-fraud risk alert.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 240 },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "reason", "severity", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized platform administrator with explicit role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["super_admin", "finance_admin", "fraud_analyst", "moderator"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable privileged action audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 64 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminUid", "adminEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User support or conversion/payout dispute ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["withdrawal", "conversion_dispute", "account", "general"] },
+        "subject": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "adminReply": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "category", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global configurable EarnFlow platform rules and rates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "minWithdrawalUsdCents": { "type": "number" },
+        "referralCommissionPct": { "type": "number" },
+        "referralWindowDays": { "type": "number" },
+        "userRevenueSharePct": { "type": "number" },
+        "manualPayoutMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "minWithdrawalUsdCents", "referralCommissionPct", "referralWindowDays", "userRevenueSharePct", "manualPayoutMode", "updatedAt"]
+    },
+    "CountryRule": {
+      "title": "CountryRule",
+      "description": "Country eligibility and local display currency configuration.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 8 },
+        "name": { "type": "string", "maxLength": 80 },
+        "eligible": { "type": "boolean" },
+        "displayCurrency": { "type": "string", "maxLength": 8 },
+        "exchangeRateFromUsd": { "type": "number" }
+      },
+      "required": ["code", "name", "eligible", "displayCurrency", "exchangeRateFromUsd"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles." },
+    "/userSettings/{userId}": { "schema": { "$ref": "#/entities/UserSettings" }, "description": "Private user preferences." },
+    "/adNetworks/{networkId}": { "schema": { "$ref": "#/entities/AdNetwork" }, "description": "Advertising network adapter configurations." },
+    "/campaigns/{campaignId}": { "schema": { "$ref": "#/entities/Campaign" }, "description": "Rewarded ads, CPA offers, and sponsored tasks." },
+    "/adEvents/{eventId}": { "schema": { "$ref": "#/entities/AdEvent" }, "description": "Rewarded ad events." },
+    "/conversions/{conversionId}": { "schema": { "$ref": "#/entities/Conversion" }, "description": "CPA & sponsored task conversions." },
+    "/wallets/{userId}": { "schema": { "$ref": "#/entities/WalletAccount" }, "description": "User wallet balances." },
+    "/walletTransactions/{txId}": { "schema": { "$ref": "#/entities/WalletTransaction" }, "description": "Immutable financial ledger." },
+    "/referrals/{referralId}": { "schema": { "$ref": "#/entities/Referral" }, "description": "Referral relationships." },
+    "/referralRewards/{rewardId}": { "schema": { "$ref": "#/entities/ReferralReward" }, "description": "Referral commission credits." },
+    "/withdrawalMethods/{methodId}": { "schema": { "$ref": "#/entities/WithdrawalMethod" }, "description": "Approved withdrawal methods." },
+    "/withdrawalRequests/{requestId}": { "schema": { "$ref": "#/entities/WithdrawalRequest" }, "description": "Withdrawal requests." },
+    "/payoutRecords/{recordId}": { "schema": { "$ref": "#/entities/PayoutRecord" }, "description": "Settlement records." },
+    "/fraudFlags/{flagId}": { "schema": { "$ref": "#/entities/FraudFlag" }, "description": "Fraud risk flags." },
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "Platform administrators." },
+    "/adminAuditLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin audit log." },
+    "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "User support tickets." },
+    "/platformConfig/{configId}": { "schema": { "$ref": "#/entities/PlatformConfig" }, "description": "Platform configuration." },
+    "/countryRules/{countryCode}": { "schema": { "$ref": "#/entities/CountryRule" }, "description": "Country eligibility rules." }
+  }
+}

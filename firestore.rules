@@ -1,0 +1,555 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'onwuchiegbe@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'firstName', 'country', 'referralCode', 'accountStatus', 'verificationStatus', 'legalAccepted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'telegramUserId', 'firstName', 'username', 'country', 'language', 'referralCode', 'referredByCode', 'referredByUid', 'accountStatus', 'verificationStatus', 'legalAccepted', 'legalAcceptedAt', 'deviceFingerprint', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && (!('telegramUserId' in data) || (data.telegramUserId is string && data.telegramUserId.size() <= 64))
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 100
+        && (!('username' in data) || (data.username is string && data.username.size() <= 100))
+        && data.country is string && data.country.size() >= 2 && data.country.size() <= 8
+        && (!('language' in data) || (data.language is string && data.language.size() <= 16))
+        && data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 32
+        && (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 32))
+        && (!('referredByUid' in data) || (data.referredByUid is string && data.referredByUid.size() <= 128))
+        && data.accountStatus in ['active', 'suspended', 'flagged']
+        && data.verificationStatus in ['unverified', 'telegram_verified', 'kyc_verified']
+        && data.legalAccepted is bool
+        && (!('legalAcceptedAt' in data) || data.legalAcceptedAt is timestamp)
+        && (!('deviceFingerprint' in data) || (data.deviceFingerprint is string && data.deviceFingerprint.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['uid', 'displayCurrency', 'language', 'earningsAlerts', 'withdrawalAlerts', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayCurrency', 'language', 'earningsAlerts', 'withdrawalAlerts', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayCurrency is string && data.displayCurrency.size() >= 3 && data.displayCurrency.size() <= 8
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 16
+        && data.earningsAlerts is bool
+        && data.withdrawalAlerts is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdNetwork(data, networkId) {
+      return data.keys().hasAll(['id', 'name', 'providerKey', 'status', 'supportsPostback', 'supportsIncentivizedCash', 'dailyUserCap', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'providerKey', 'status', 'supportsPostback', 'supportsIncentivizedCash', 'dailyUserCap', 'placementId', 'notes', 'updatedAt'])
+        && data.id is string && data.id == networkId && data.id.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.providerKey is string && data.providerKey.size() >= 1 && data.providerKey.size() <= 64
+        && data.status in ['active', 'sandbox', 'disabled', 'pending_verification']
+        && data.supportsPostback is bool
+        && data.supportsIncentivizedCash is bool
+        && data.dailyUserCap is number && data.dailyUserCap >= 0 && data.dailyUserCap <= 1000
+        && (!('placementId' in data) || (data.placementId is string && data.placementId.size() <= 128))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaign(data, campaignId) {
+      return data.keys().hasAll(['id', 'networkId', 'category', 'title', 'description', 'requiredAction', 'eligibleCountries', 'payoutUsdCents', 'userRewardUsdCents', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'networkId', 'category', 'title', 'description', 'requiredAction', 'terms', 'eligibleCountries', 'payoutUsdCents', 'userRewardUsdCents', 'estimatedMinutes', 'budgetUsdCents', 'spentUsdCents', 'status', 'advertiserUid', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == campaignId && data.id.size() <= 128
+        && data.networkId is string && data.networkId.size() <= 64
+        && data.category in ['rewarded_ad', 'cpa_offer', 'sponsored_task']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 3 && data.description.size() <= 1000
+        && data.requiredAction is string && data.requiredAction.size() >= 2 && data.requiredAction.size() <= 300
+        && (!('terms' in data) || (data.terms is string && data.terms.size() <= 1000))
+        && data.eligibleCountries is list && data.eligibleCountries.size() >= 1 && data.eligibleCountries.size() <= 50 && data.eligibleCountries[0] is string
+        && data.payoutUsdCents is number && data.payoutUsdCents > 0 && data.payoutUsdCents <= 1000000
+        && data.userRewardUsdCents is number && data.userRewardUsdCents > 0 && data.userRewardUsdCents <= data.payoutUsdCents
+        && (!('estimatedMinutes' in data) || (data.estimatedMinutes is number && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 1440))
+        && (!('budgetUsdCents' in data) || (data.budgetUsdCents is number && data.budgetUsdCents >= 0))
+        && (!('spentUsdCents' in data) || (data.spentUsdCents is number && data.spentUsdCents >= 0))
+        && data.status in ['active', 'paused', 'pending_review', 'rejected', 'completed']
+        && (!('advertiserUid' in data) || (data.advertiserUid is string && data.advertiserUid.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdEvent(data, eventId) {
+      return data.keys().hasAll(['id', 'userId', 'campaignId', 'networkId', 'status', 'rewardUsdCents', 'serverSignature', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'campaignId', 'networkId', 'placementId', 'status', 'rewardUsdCents', 'serverSignature', 'createdAt'])
+        && data.id is string && data.id == eventId && data.id.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.campaignId is string && data.campaignId.size() <= 128
+        && data.networkId is string && data.networkId.size() <= 64
+        && (!('placementId' in data) || (data.placementId is string && data.placementId.size() <= 128))
+        && data.status in ['initiated', 'verified', 'rejected', 'duplicate']
+        && data.rewardUsdCents is number && data.rewardUsdCents >= 0 && data.rewardUsdCents <= 5000
+        && data.serverSignature is string && data.serverSignature.size() >= 16 && data.serverSignature.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConversion(data, conversionId) {
+      return data.keys().hasAll(['id', 'userId', 'campaignId', 'networkId', 'clickReference', 'grossUsdCents', 'userRewardUsdCents', 'platformFeeUsdCents', 'status', 'serverSignature', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'campaignId', 'networkId', 'clickReference', 'grossUsdCents', 'userRewardUsdCents', 'platformFeeUsdCents', 'status', 'serverSignature', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == conversionId && data.id.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.campaignId is string && data.campaignId.size() <= 128
+        && data.networkId is string && data.networkId.size() <= 64
+        && data.clickReference is string && data.clickReference.size() >= 4 && data.clickReference.size() <= 128
+        && data.grossUsdCents is number && data.grossUsdCents > 0 && data.grossUsdCents <= 1000000
+        && data.userRewardUsdCents is number && data.userRewardUsdCents >= 0 && data.userRewardUsdCents <= data.grossUsdCents
+        && data.platformFeeUsdCents is number && data.platformFeeUsdCents >= 0 && data.platformFeeUsdCents <= data.grossUsdCents
+        && data.status in ['pending', 'approved', 'rejected', 'reversed']
+        && data.serverSignature is string && data.serverSignature.size() >= 16 && data.serverSignature.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWallet(data, userId) {
+      return data.keys().hasAll(['userId', 'pendingUsdCents', 'availableUsdCents', 'paidUsdCents', 'lifetimeUsdCents', 'currency', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'pendingUsdCents', 'availableUsdCents', 'paidUsdCents', 'lifetimeUsdCents', 'currency', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && data.pendingUsdCents is number && data.pendingUsdCents >= 0
+        && data.availableUsdCents is number && data.availableUsdCents >= 0
+        && data.paidUsdCents is number && data.paidUsdCents >= 0
+        && data.lifetimeUsdCents is number && data.lifetimeUsdCents >= 0
+        && data.currency is string && data.currency.size() == 3
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWalletTransaction(data, txId) {
+      return data.keys().hasAll(['id', 'reference', 'idempotencyKey', 'userId', 'txType', 'amountUsdCents', 'currency', 'status', 'source', 'serverSignature', 'createdAt'])
+        && data.keys().hasOnly(['id', 'reference', 'idempotencyKey', 'userId', 'txType', 'amountUsdCents', 'currency', 'status', 'source', 'serverSignature', 'createdAt'])
+        && data.id is string && data.id == txId && data.id.size() <= 128
+        && data.reference is string && data.reference.size() >= 4 && data.reference.size() <= 128
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 4 && data.idempotencyKey.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.txType in ['reward_pending', 'reward_approved', 'reward_rejected', 'reward_reversed', 'referral_commission', 'withdrawal_reserved', 'withdrawal_released', 'withdrawal_paid']
+        && data.amountUsdCents is number && data.amountUsdCents > 0 && data.amountUsdCents <= 1000000
+        && data.currency is string && data.currency.size() == 3
+        && data.status in ['pending', 'completed', 'reversed', 'failed']
+        && data.source is string && data.source.size() >= 2 && data.source.size() <= 160
+        && data.serverSignature is string && data.serverSignature.size() >= 16 && data.serverSignature.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReferral(data, referralId) {
+      return data.keys().hasAll(['id', 'referrerUid', 'referredUid', 'referralCode', 'qualified', 'commissionRatePct', 'totalEarnedUsdCents', 'expiresAt', 'createdAt'])
+        && data.keys().hasOnly(['id', 'referrerUid', 'referredUid', 'referredUsername', 'referralCode', 'qualified', 'commissionRatePct', 'totalEarnedUsdCents', 'expiresAt', 'createdAt'])
+        && data.id is string && data.id == referralId && data.id.size() <= 128
+        && data.referrerUid is string && data.referrerUid.size() <= 128
+        && data.referredUid is string && data.referredUid.size() <= 128
+        && data.referrerUid != data.referredUid
+        && (!('referredUsername' in data) || (data.referredUsername is string && data.referredUsername.size() <= 100))
+        && data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 32
+        && data.qualified is bool
+        && data.commissionRatePct is number && data.commissionRatePct >= 0 && data.commissionRatePct <= 50
+        && data.totalEarnedUsdCents is number && data.totalEarnedUsdCents >= 0
+        && data.expiresAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReferralReward(data, rewardId) {
+      return data.keys().hasAll(['id', 'referralId', 'referrerUid', 'referredUid', 'conversionId', 'amountUsdCents', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'referralId', 'referrerUid', 'referredUid', 'conversionId', 'amountUsdCents', 'status', 'createdAt'])
+        && data.id is string && data.id == rewardId && data.id.size() <= 128
+        && data.referralId is string && data.referralId.size() <= 128
+        && data.referrerUid is string && data.referrerUid.size() <= 128
+        && data.referredUid is string && data.referredUid.size() <= 128
+        && data.conversionId is string && data.conversionId.size() <= 128
+        && data.amountUsdCents is number && data.amountUsdCents > 0 && data.amountUsdCents <= 100000
+        && data.status in ['credited', 'reversed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWithdrawalMethod(data, methodId) {
+      return data.keys().hasAll(['id', 'name', 'providerKey', 'countries', 'minUsdCents', 'enabled'])
+        && data.keys().hasOnly(['id', 'name', 'providerKey', 'countries', 'minUsdCents', 'enabled', 'approvalNote'])
+        && data.id is string && data.id == methodId && data.id.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.providerKey is string && data.providerKey.size() >= 2 && data.providerKey.size() <= 64
+        && data.countries is list && data.countries.size() >= 1 && data.countries.size() <= 50 && data.countries[0] is string
+        && data.minUsdCents is number && data.minUsdCents >= 100
+        && data.enabled is bool
+        && (!('approvalNote' in data) || (data.approvalNote is string && data.approvalNote.size() <= 300));
+    }
+
+    function isValidWithdrawalRequest(data, requestId) {
+      return data.keys().hasAll(['id', 'userId', 'methodId', 'methodName', 'amountUsdCents', 'payoutDetails', 'country', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'methodId', 'methodName', 'amountUsdCents', 'payoutDetails', 'country', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == requestId && data.id.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.methodId is string && data.methodId.size() <= 64
+        && data.methodName is string && data.methodName.size() <= 80
+        && data.amountUsdCents is number && data.amountUsdCents >= 500 && data.amountUsdCents <= 10000000
+        && data.payoutDetails is string && data.payoutDetails.size() >= 3 && data.payoutDetails.size() <= 300
+        && data.country is string && data.country.size() >= 2 && data.country.size() <= 8
+        && data.status in ['pending', 'under_review', 'approved', 'processing', 'paid', 'failed', 'cancelled']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayoutRecord(data, recordId) {
+      return data.keys().hasAll(['id', 'withdrawalId', 'userId', 'providerKey', 'providerReference', 'amountUsdCents', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'withdrawalId', 'userId', 'providerKey', 'providerReference', 'amountUsdCents', 'status', 'createdAt'])
+        && data.id is string && data.id == recordId && data.id.size() <= 128
+        && data.withdrawalId is string && data.withdrawalId.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.providerKey is string && data.providerKey.size() <= 64
+        && data.providerReference is string && data.providerReference.size() <= 128
+        && data.amountUsdCents is number && data.amountUsdCents >= 500
+        && data.status in ['paid', 'failed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFraudFlag(data, flagId) {
+      return data.keys().hasAll(['id', 'userId', 'reason', 'severity', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'reason', 'severity', 'status', 'createdAt'])
+        && data.id is string && data.id == flagId && data.id.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 240
+        && data.severity in ['low', 'medium', 'high', 'critical']
+        && data.status in ['open', 'resolved', 'dismissed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && data.uid is string && data.uid == adminUid && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.role in ['super_admin', 'finance_admin', 'fraud_analyst', 'moderator']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminAuditLog(data, logId) {
+      return data.keys().hasAll(['id', 'adminUid', 'adminEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'adminUid', 'adminEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.id is string && data.id == logId && data.id.size() <= 128
+        && data.adminUid is string && data.adminUid.size() <= 128
+        && data.adminEmail is string && data.adminEmail.size() <= 160
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 120
+        && data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 64
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data, ticketId) {
+      return data.keys().hasAll(['id', 'userId', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'category', 'subject', 'message', 'status', 'adminReply', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == ticketId && data.id.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.category in ['withdrawal', 'conversion_dispute', 'account', 'general']
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 160
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.status in ['open', 'in_progress', 'resolved']
+        && (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformConfig(data, configId) {
+      return data.keys().hasAll(['id', 'minWithdrawalUsdCents', 'referralCommissionPct', 'referralWindowDays', 'userRevenueSharePct', 'manualPayoutMode', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'minWithdrawalUsdCents', 'referralCommissionPct', 'referralWindowDays', 'userRevenueSharePct', 'manualPayoutMode', 'updatedAt'])
+        && data.id is string && data.id == configId && data.id.size() <= 64
+        && data.minWithdrawalUsdCents is number && data.minWithdrawalUsdCents >= 100 && data.minWithdrawalUsdCents <= 100000
+        && data.referralCommissionPct is number && data.referralCommissionPct >= 0 && data.referralCommissionPct <= 50
+        && data.referralWindowDays is number && data.referralWindowDays >= 1 && data.referralWindowDays <= 365
+        && data.userRevenueSharePct is number && data.userRevenueSharePct >= 10 && data.userRevenueSharePct <= 95
+        && data.manualPayoutMode is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCountryRule(data, countryCode) {
+      return data.keys().hasAll(['code', 'name', 'eligible', 'displayCurrency', 'exchangeRateFromUsd'])
+        && data.keys().hasOnly(['code', 'name', 'eligible', 'displayCurrency', 'exchangeRateFromUsd'])
+        && data.code is string && data.code == countryCode && data.code.size() >= 2 && data.code.size() <= 8
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.eligible is bool
+        && data.displayCurrency is string && data.displayCurrency.size() == 3
+        && data.exchangeRateFromUsd is number && data.exchangeRateFromUsd > 0;
+    }
+
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+    }
+
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().accountStatus == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser()
+        && isValidProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['telegramUserId', 'firstName', 'username', 'country', 'language', 'verificationStatus', 'legalAccepted', 'legalAcceptedAt', 'deviceFingerprint', 'updatedAt'])
+            && incoming().accountStatus == existing().accountStatus
+            && incoming().referralCode == existing().referralCode)
+        );
+    }
+
+    match /userSettings/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin())
+        && isValidUserSettings(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+    }
+
+    match /adNetworks/{networkId} {
+      allow get: if isValidId(networkId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(networkId) && isAdmin()
+        && isValidAdNetwork(incoming(), networkId)
+        && incoming().updatedAt == request.time;
+    }
+
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(campaignId) && isVerifiedUser()
+        && isValidCampaign(incoming(), campaignId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().category == 'sponsored_task'
+            && incoming().status == 'pending_review'
+            && 'advertiserUid' in incoming()
+            && incoming().advertiserUid == request.auth.uid)
+        );
+      allow update: if isValidId(campaignId) && isAdmin()
+        && isValidCampaign(incoming(), campaignId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    match /adEvents/{eventId} {
+      allow get: if isValidId(eventId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(eventId) && isVerifiedUser()
+        && isValidAdEvent(incoming(), eventId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(eventId) && isAdmin() && isValidAdEvent(incoming(), eventId);
+    }
+
+    match /conversions/{conversionId} {
+      allow get: if isValidId(conversionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(conversionId) && isVerifiedUser()
+        && isValidConversion(incoming(), conversionId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(conversionId) && isAdmin()
+        && isValidConversion(incoming(), conversionId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    match /wallets/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId)
+        && isValidWallet(incoming(), userId)
+        && incoming().pendingUsdCents == 0
+        && incoming().availableUsdCents == 0
+        && incoming().paidUsdCents == 0
+        && incoming().lifetimeUsdCents == 0
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser()
+        && isValidWallet(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['pendingUsdCents', 'availableUsdCents', 'lifetimeUsdCents', 'currency', 'updatedAt'])
+            && incoming().paidUsdCents == existing().paidUsdCents
+            && (
+              (incoming().pendingUsdCents >= existing().pendingUsdCents
+                && incoming().pendingUsdCents - existing().pendingUsdCents <= 5000
+                && incoming().availableUsdCents == existing().availableUsdCents) ||
+              (incoming().availableUsdCents < existing().availableUsdCents
+                && incoming().pendingUsdCents == existing().pendingUsdCents)
+            ))
+        );
+    }
+
+    match /walletTransactions/{txId} {
+      allow get: if isValidId(txId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(txId) && isVerifiedUser()
+        && isValidWalletTransaction(incoming(), txId)
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().userId == request.auth.uid
+            && incoming().txType in ['reward_pending', 'withdrawal_reserved']
+            && incoming().amountUsdCents <= 50000)
+        );
+      allow update, delete: if false;
+    }
+
+    match /referrals/{referralId} {
+      allow get: if isValidId(referralId) && (isAdmin() || (isSignedIn() && (existing().referrerUid == request.auth.uid || existing().referredUid == request.auth.uid)));
+      allow list: if isAdmin() || (isSignedIn() && existing().referrerUid == request.auth.uid);
+      allow create: if isValidId(referralId) && isVerifiedUser()
+        && isValidReferral(incoming(), referralId)
+        && incoming().referredUid == request.auth.uid
+        && incoming().qualified == false
+        && incoming().totalEarnedUsdCents == 0
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(referralId) && isAdmin()
+        && isValidReferral(incoming(), referralId)
+        && incoming().referrerUid == existing().referrerUid
+        && incoming().referredUid == existing().referredUid
+        && incoming().createdAt == existing().createdAt;
+    }
+
+    match /referralRewards/{rewardId} {
+      allow get: if isValidId(rewardId) && (isAdmin() || (isSignedIn() && existing().referrerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().referrerUid == request.auth.uid);
+      allow create: if isValidId(rewardId) && isAdmin()
+        && isValidReferralReward(incoming(), rewardId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /withdrawalMethods/{methodId} {
+      allow get: if isValidId(methodId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(methodId) && isAdmin() && isValidWithdrawalMethod(incoming(), methodId);
+    }
+
+    match /withdrawalRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(requestId) && isVerifiedUser()
+        && isValidWithdrawalRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isVerifiedUser()
+        && isValidWithdrawalRequest(incoming(), requestId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+    }
+
+    match /payoutRecords/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(recordId) && isAdmin()
+        && isValidPayoutRecord(incoming(), recordId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /fraudFlags/{flagId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(flagId) && isAdmin()
+        && isValidFraudFlag(incoming(), flagId);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminUid) && isAdmin()
+        && isValidAdminUser(incoming(), adminUid);
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin()
+        && isValidAdminAuditLog(incoming(), logId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(ticketId) && isVerifiedUser()
+        && isValidSupportTicket(incoming(), ticketId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId) && isAdmin()
+        && isValidSupportTicket(incoming(), ticketId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    match /platformConfig/{configId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(configId) && isAdmin()
+        && isValidPlatformConfig(incoming(), configId)
+        && incoming().updatedAt == request.time;
+    }
+
+    match /countryRules/{countryCode} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(countryCode) && isAdmin()
+        && isValidCountryRule(incoming(), countryCode);
+    }
+  }
+}

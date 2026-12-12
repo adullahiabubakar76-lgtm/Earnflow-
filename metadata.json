@@ -1,0 +1,6 @@
+{
+  "name": "EARNFLOW — Click • Complete • Earn",
+  "description": "International Telegram Click & Earn rewarded advertising and CPA rewards platform with verified financial ledger, referrals, withdrawals, and admin controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
