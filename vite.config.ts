@@ -34,7 +34,10 @@ export default defineConfig(() => {
       },
     },
       server: {
-  allowedHosts: ['earnflow-zgte.onrender.com'],
+  allowedHosts: [
+  'earnflow-zgte.onrender.com',
+  'api.earnflow.name.ng',
+],
   hmr: process.env.DISABLE_HMR !== 'true',
   watch: process.env.DISABLE_HMR === 'true' ? null : {},
   },
