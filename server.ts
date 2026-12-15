@@ -5,6 +5,10 @@ import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
 import {
+  getEarnflowAdminAuth,
+  getEarnflowAdminDb,
+} from './src/server/firebaseAdmin.ts';
+import {
   verifyTelegramInitData,
   buildSignedTestInitData,
   signServerReceipt,
