@@ -670,19 +670,24 @@ app.post('/api/revenue/user/withdraw', async (req, res) => {
 });
 
 // PART 2: Telegram Mini App initData verification
-app.post('/api/auth/telegram', (req, res) => {
+
+app.post('/api/auth/telegram', async (req, res) => {
   if (!apiRateLimiter.allow(`tg:${getClientKey(req)}`)) {
-    return res.status(429).json({ error: 'Too many authentication requests. Please wait a minute.' });
+    return res.status(429).json({
+      error: 'Too many authentication requests. Please wait a minute.',
+    });
   }
 
   const { initData, sandboxDemo } = req.body ?? {};
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
 
   let effectiveInitData = typeof initData === 'string' ? initData : '';
-  let sandboxGenerated = false;
 
+  // Sandbox verification is for testing only.
+  // It must never issue a real Firebase login token.
   if (!effectiveInitData && sandboxDemo) {
     const demoSecret = 'sandbox_dev_bot_token_only';
+
     effectiveInitData = buildSignedTestInitData(
       {
         id: 842019552,
@@ -692,37 +697,78 @@ app.post('/api/auth/telegram', (req, res) => {
       },
       demoSecret
     );
-    const verifiedSandbox = verifyTelegramInitData(effectiveInitData, {
+
+    const demo = verifyTelegramInitData(effectiveInitData, {
       botToken: demoSecret,
-      allowSandbox: true,
     });
-    sandboxGenerated = true;
+
     return res.json({
-      verified: verifiedSandbox.valid,
+      verified: demo.valid,
       sandboxMode: true,
-      user: verifiedSandbox.user,
-      authDate: verifiedSandbox.authDate,
-      startParam: verifiedSandbox.startParam ?? null,
-      note: 'SANDBOX MODE: Verified with local sandbox HMAC test payload.',
+      user: demo.user,
+      authDate: demo.authDate,
+      note: 'Sandbox verification only. No real login token issued.',
     });
   }
 
   const result = verifyTelegramInitData(effectiveInitData, {
     botToken,
-    allowSandbox: Boolean(sandboxDemo && !botToken),
   });
 
-  if (!result.valid || !result.user) {
-    return res.status(401).json({ verified: false, error: result.error || 'Invalid Telegram initData' });
+  if (!result.valid || !result.user || result.sandboxMode) {
+    return res.status(401).json({
+      verified: false,
+      error: result.error || 'Valid Telegram authentication is required.',
+    });
   }
 
-  return res.json({
-    verified: true,
-    sandboxMode: result.sandboxMode || sandboxGenerated,
-    user: result.user,
-    authDate: result.authDate,
-    startParam: result.startParam ?? null,
-  });
+  try {
+    const telegramId = String(result.user.id);
+    const adminDb = getEarnflowAdminDb();
+
+    // Reuse the Firebase UID of an already-linked account.
+    const matches = await adminDb
+      .collection('profiles')
+      .where('telegramUserId', '==', telegramId)
+      .limit(2)
+      .get();
+
+    if (matches.size > 1) {
+      return res.status(409).json({
+        verified: false,
+        error: 'Multiple accounts are linked to this Telegram ID. Support is required.',
+      });
+    }
+
+    // New Telegram users receive a stable Firebase UID.
+    // Existing linked users retain their original Firebase UID.
+    const firebaseUid = matches.empty
+      ? `tg_${telegramId}`
+      : matches.docs[0].id;
+
+    const customToken = await getEarnflowAdminAuth()
+      .createCustomToken(firebaseUid, {
+        telegramUserId: telegramId,
+        authProvider: 'telegram',
+      });
+
+    return res.json({
+      verified: true,
+      sandboxMode: false,
+      user: result.user,
+      authDate: result.authDate,
+      startParam: result.startParam ?? null,
+      firebaseUid,
+      customToken,
+    });
+  } catch (error) {
+    console.error('Telegram authentication error:', error);
+
+    return res.status(500).json({
+      verified: false,
+      error: 'Unable to complete Telegram sign-in.',
+    });
+  }
 });
 
 // PART 4 & 10: Advertising network status & country-filtered campaigns
