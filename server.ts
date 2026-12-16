@@ -671,86 +671,93 @@ app.post('/api/revenue/user/withdraw', async (req, res) => {
 
 // PART 2: Telegram Mini App initData verification
 
-app.post('/api/auth/telegram', async (req, res) => {
-  if (!apiRateLimiter.allow(`tg:${getClientKey(req)}`)) {
-    return res.status(429).json({
-      error: 'Too many authentication requests. Please wait a minute.',
-    });
-  }
 
-  const { initData, sandboxDemo } = req.body ?? {};
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+const telegramId = String(result.user.id);
+const adminDb = getEarnflowAdminDb();
 
-  let effectiveInitData = typeof initData === 'string' ? initData : '';
+// If a Google/Firebase user is already signed in,
+// use their existing account when linking Telegram.
+let authenticatedUid: string | undefined;
 
-  // Sandbox verification is for testing only.
-  // It must never issue a real Firebase login token.
-  if (!effectiveInitData && sandboxDemo) {
-    const demoSecret = 'sandbox_dev_bot_token_only';
+if (req.headers.authorization) {
+  const authCheck = await verifyFirebaseUserBearer(
+    req.headers.authorization,
+    firebaseConfig.projectId
+  );
 
-    effectiveInitData = buildSignedTestInitData(
-      {
-        id: 842019552,
-        first_name: 'Telegram',
-        username: 'earnflow_preview',
-        language_code: 'en',
-      },
-      demoSecret
-    );
-
-    const demo = verifyTelegramInitData(effectiveInitData, {
-      botToken: demoSecret,
-    });
-
-    return res.json({
-      verified: demo.valid,
-      sandboxMode: true,
-      user: demo.user,
-      authDate: demo.authDate,
-      note: 'Sandbox verification only. No real login token issued.',
-    });
-  }
-
-  const result = verifyTelegramInitData(effectiveInitData, {
-    botToken,
-  });
-
-  if (!result.valid || !result.user || result.sandboxMode) {
+  if (!authCheck.ok || !authCheck.uid) {
     return res.status(401).json({
       verified: false,
-      error: result.error || 'Valid Telegram authentication is required.',
+      error: 'Your existing account session could not be verified.',
     });
   }
 
-  try {
-    const telegramId = String(result.user.id);
-    const adminDb = getEarnflowAdminDb();
+  authenticatedUid = authCheck.uid;
+}
 
-    // Reuse the Firebase UID of an already-linked account.
-    const matches = await adminDb
-      .collection('profiles')
-      .where('telegramUserId', '==', telegramId)
-      .limit(2)
-      .get();
+// Find accounts already linked to this Telegram ID.
+const matches = await adminDb
+  .collection('profiles')
+  .where('telegramUserId', '==', telegramId)
+  .limit(2)
+  .get();
 
-    if (matches.size > 1) {
+if (matches.size > 1) {
+  return res.status(409).json({
+    verified: false,
+    error: 'Multiple accounts are linked to this Telegram ID. Support is required.',
+  });
+}
+
+let firebaseUid: string;
+
+if (!matches.empty) {
+  const linkedUid = matches.docs[0].id;
+
+  // Never silently merge two different accounts.
+  if (authenticatedUid && authenticatedUid !== linkedUid) {
+    return res.status(409).json({
+      verified: false,
+      error: 'This Telegram account is already linked to another Earnflow account.',
+    });
+  }
+
+  firebaseUid = linkedUid;
+} else if (authenticatedUid) {
+  // Link Telegram to the currently authenticated account.
+  firebaseUid = authenticatedUid;
+
+  const profileRef = adminDb.collection('profiles').doc(firebaseUid);
+  const profileSnap = await profileRef.get();
+
+  if (profileSnap.exists) {
+    const profileData = profileSnap.data() || {};
+    const existingTelegramId = profileData.telegramUserId;
+
+    if (
+      existingTelegramId &&
+      String(existingTelegramId) !== telegramId
+    ) {
       return res.status(409).json({
         verified: false,
-        error: 'Multiple accounts are linked to this Telegram ID. Support is required.',
+        error: 'This Earnflow account is already linked to another Telegram account.',
       });
     }
 
-    // New Telegram users receive a stable Firebase UID.
-    // Existing linked users retain their original Firebase UID.
-    const firebaseUid = matches.empty
-      ? `tg_${telegramId}`
-      : matches.docs[0].id;
+    await profileRef.set({
+      telegramUserId: telegramId,
+      username: result.user.username || profileData.username || '',
+      firstName: result.user.first_name || profileData.firstName || 'EarnFlow Member',
+      verificationStatus: 'telegram_verified',
+      updatedAt: new Date(),
+    }, { merge: true });
+  }
+} else {
+  // No existing linked account or signed-in Firebase account.
+  firebaseUid = `tg_${telegramId}`;
+}
 
-    const customToken = await getEarnflowAdminAuth()
-      .createCustomToken(firebaseUid, {
-        telegramUserId: telegramId,
-        authProvider: 'telegram',
-      });
+
 
     return res.json({
       verified: true,
