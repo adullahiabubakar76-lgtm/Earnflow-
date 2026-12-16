@@ -79,25 +79,22 @@ function EarnFlowApp() {
 
       if (tg.initData) {
   try {
-    const existingIdToken = await firebaseUser.getIdToken();
-
     const tgRes = await fetch('/api/auth/telegram', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${existingIdToken}`,
-      },
-      
-          if (tgRes.ok) {
-            const tgData = await tgRes.json();
-            verifiedTgId = String(tgData.user.id);
-            verifiedTgFirstName = tgData.user.first_name;
-            verifiedTgUsername = tgData.user.username;
-          }
-        } catch {
-          // Non-blocking fallback
-        }
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData }),
+    });
+    if (tgRes.ok) {
+      const tgData = await tgRes.json();
+      verifiedTgId = String(tgData.user.id);
+      verifiedTgFirstName = tgData.user.first_name;
+      verifiedTgUsername = tgData.user.username;
+    }
+  } catch {
+    // Non-blocking fallback
+  }
       }
+    
 
       const [account, adminFlag] = await Promise.all([
         ensureUserAccount({
