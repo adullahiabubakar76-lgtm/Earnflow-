@@ -36,6 +36,47 @@ import {
   validatePublicAppOrigin,
 } from './src/server/botHandlers.ts';
 
+
+async function verifyFirebaseUserBearer(
+  authorization: string | undefined,
+  expectedProjectId: string
+): Promise<{
+  ok: boolean;
+  uid?: string;
+  emailVerified?: boolean;
+  error?: string;
+}> {
+  try {
+    if (!authorization?.startsWith('Bearer ')) {
+      return { ok: false, error: 'Authentication token is missing.' };
+    }
+
+    const idToken = authorization.slice(7).trim();
+
+    if (!idToken) {
+      return { ok: false, error: 'Authentication token is empty.' };
+    }
+
+    const decodedToken =
+      await getEarnflowAdminAuth().verifyIdToken(idToken);
+
+    if (decodedToken.aud !== expectedProjectId) {
+      return { ok: false, error: 'Invalid Firebase project.' };
+    }
+
+    return {
+      ok: true,
+      uid: decodedToken.uid,
+      emailVerified: decodedToken.email_verified === true,
+    };
+  } catch {
+    return {
+      ok: false,
+      error: 'Firebase authentication failed. Please sign in again.',
+    };
+  }
+}
+
 const app = express();
 app.set('trust proxy', true);
 app.use(express.json({ limit: '256kb' }));
