@@ -169,25 +169,64 @@ function EarnFlowApp() {
     }
   }, []);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      setAuthReady(true);
-      if (u) {
-        await loadAll(u);
-      } else {
-        setProfile(null);
-        setWallet(null);
-        setIsAdmin(false);
-        setAdminSessionToken(null);
-        setAdminView(false);
-        setPasscodeModalOpen(false);
-      }
-    });
-    return unsub;
-  }, [loadAll]);
+  
+const telegramAutoLoginAttempted = useRef(false);
 
-  const handleOpenAdminRequest = () => {
+useEffect(() => {
+  const unsub = onAuthStateChanged(auth, async (u) => {
+    setUser(u);
+
+    if (u) {
+      setAuthReady(true);
+      await loadAll(u);
+      return;
+    }
+
+    setProfile(null);
+    setWallet(null);
+    setIsAdmin(false);
+    setAdminSessionToken(null);
+    setAdminView(false);
+    setPasscodeModalOpen(false);
+
+    const tg = initTelegramMiniApp();
+
+    if (tg.initData && !telegramAutoLoginAttempted.current) {
+      telegramAutoLoginAttempted.current = true;
+
+      try {
+        const tgRes = await fetch('/api/auth/telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData: tg.initData }),
+        });
+
+        const tgData = await tgRes.json();
+
+        if (!tgRes.ok || !tgData.customToken) {
+          throw new Error(
+            tgData.error || 'Telegram automatic login failed.'
+          );
+        }
+
+        await signInWithCustomToken(auth, tgData.customToken);
+        return;
+      } catch (err) {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Telegram automatic login failed.'
+        );
+      }
+    }
+
+    setAuthReady(true);
+  });
+
+  return unsub;
+}, [loadAll]);
+  
+const handleOpenAdminRequest = () => {
     if (adminView) {
       setAdminView(false);
       return;
