@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithCustomToken,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { Home, Coins, Users, Wallet, UserCheck, ShieldCheck, ArrowRight } from 'lucide-react';
 import { auth, googleAuthProvider } from './lib/firebase';
 import { initTelegramMiniApp } from './lib/telegram';
