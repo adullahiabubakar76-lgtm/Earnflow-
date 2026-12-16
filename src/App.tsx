@@ -78,12 +78,16 @@ function EarnFlowApp() {
       let verifiedTgUsername: string | undefined;
 
       if (tg.initData) {
-        try {
-          const tgRes = await fetch('/api/auth/telegram', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ initData: tg.initData }),
-          });
+  try {
+    const existingIdToken = await firebaseUser.getIdToken();
+
+    const tgRes = await fetch('/api/auth/telegram', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${existingIdToken}`,
+      },
+      
           if (tgRes.ok) {
             const tgData = await tgRes.json();
             verifiedTgId = String(tgData.user.id);
