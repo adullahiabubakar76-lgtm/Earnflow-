@@ -169,9 +169,18 @@ function EarnFlowApp() {
         const revJson = (await revRes.json()) as UserRevenueSummary;
         setRevenueSummary(revJson);
       }
+        } catch (err) {
+      console.error('Earnflow dashboard loading failed:', err);
+
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load your dashboard. Please try again.'
+      );
     } finally {
       setLoadingData(false);
     }
+    
   }, []);
 
   
