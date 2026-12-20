@@ -7,15 +7,13 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
   where,
   writeBatch,
-} from 'firebase/firestore';
-import {
-  runTransaction,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { SUPPORTED_COUNTRIES } from '../lib/currency';
