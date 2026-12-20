@@ -15,7 +15,6 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
-  ...
   runTransaction,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
